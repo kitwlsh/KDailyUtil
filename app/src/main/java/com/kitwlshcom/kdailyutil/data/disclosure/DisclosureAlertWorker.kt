@@ -195,6 +195,16 @@ class DisclosureAlertWorker(appContext: Context, params: WorkerParameters) : Cor
             ensureScheduled(ctx)
         }
 
+        /** 기록 창을 열었을 때 — 이미 본 공시 알림을 폰 알림창에서도 치운다. */
+        fun clearNotifications(ctx: Context) {
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            runCatching {
+                nm.activeNotifications
+                    .filter { it.notification.channelId == CHANNEL_ID }
+                    .forEach { nm.cancel(it.tag, it.id) }
+            }
+        }
+
         fun disable(ctx: Context) {
             WorkManager.getInstance(ctx).cancelUniqueWork(WORK_PERIODIC)
             WorkManager.getInstance(ctx).cancelUniqueWork(WORK_NOW)

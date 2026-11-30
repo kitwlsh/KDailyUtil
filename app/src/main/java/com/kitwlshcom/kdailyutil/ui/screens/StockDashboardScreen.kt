@@ -145,7 +145,7 @@ fun StockDashboardScreen(
                 ),
                 actions = {
                     IconButton(onClick = { showAlertHistory = true }) {
-                        Icon(Icons.Default.Notifications, contentDescription = "공시 알림 기록", tint = Gold24K)
+                        com.kitwlshcom.kdailyutil.ui.components.DisclosureAlertBellIcon(refreshKey = showAlertHistory)
                     }
                     IconButton(onClick = {
                         when (selectedTabIndex) {

@@ -246,7 +246,7 @@ v1.7.1에 들어간 것 = «독서 훈련 시작까지 가는 길» 단축. 사�
 ## 🔧 자주 쓰는 명령
 
 ```bash
-./gradlew :app:testDebugUnitTest      # 단위 테스트 228건 (기기 불필요)
+./gradlew :app:testDebugUnitTest      # 단위 테스트 232건 (기기 불필요)
 ./gradlew :app:assembleDebug          # 실기기 확인용 디버그 APK
 ./gradlew :app:signingReport          # 🔑 서명 설정이 실제로 어느 키스토어를 잡는지 확인
 ./gradlew :app:bundleRelease          # 업로드용 AAB

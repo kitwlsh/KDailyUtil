@@ -51,8 +51,19 @@ object DisclosureAlertPolicy {
     /** 조회 창(일). 주말을 건너 월요일 아침에도 금요일 저녁 공시를 잡도록 넉넉히 둔다 — 중복은 seen이 거른다. */
     const val LOOKBACK_DAYS = 4L
 
-    /** «이미 본 공시»·알림 기록을 얼마나 들고 있나. 조회 창보다 길어야 같은 공시가 다시 오지 않는다. */
+    /** «이미 본 공시»를 얼마나 들고 있나. 조회 창([LOOKBACK_DAYS])보다 길어야 같은 공시가 다시 오지 않는다. */
     const val KEEP_DAYS = 30L
+
+    /**
+     * 🔔 알림 기록 보관 일수(사용자 결정 11-30 · 30 → 90일). «석 달 전에 그 회사 공시가 있었나?»를 다시 찾는 용도.
+     * 🔴 **지우기는 일부러 없다** — 지운 알림은 다시 받아 오지 않으므로 지우는 순간 다시 볼 길이 사라진다.
+     * 대신 «새 알림 / 지난 알림»으로 나눠 새 것만 눈에 띄게 한다([splitByRead]).
+     * 기록은 [KEEP_DAYS](«이미 본 공시»)와 **따로** 잘린다 — 기록을 늘리거나 줄여도 같은 공시가 다시 오지 않는다.
+     */
+    const val HISTORY_KEEP_DAYS = 90L
+
+    /** 기록 건수 상한 — 하루 몇 건 × 90일을 넉넉히 덮는다. 다 차도 수십 KB다. */
+    const val MAX_HISTORY = 500
 
     /** 한 회차에 종목이 이보다 많으면 한 장으로 묶는다(§4-5). */
     const val GROUP_OVER_CORPS = 3
@@ -116,6 +127,19 @@ object DisclosureAlertPolicy {
      *
      * 🔴 문구에 «매수·매도·신호·호재·악재»를 쓰지 않는다(§8). 갈래 이름과 공시 제목만 말한다.
      */
+    /** 새 기록을 앞에 붙인 목록을 [HISTORY_KEEP_DAYS]·[MAX_HISTORY]로 자른다(같은 접수번호는 앞의 것 하나만). */
+    fun trimHistory(all: List<AlertHistoryEntry>, nowMillis: Long): List<AlertHistoryEntry> {
+        val cut = nowMillis - HISTORY_KEEP_DAYS * 24 * 60 * 60 * 1000
+        return all.filter { it.notifiedAtMillis >= cut }.distinctBy { it.item.rceptNo }.take(MAX_HISTORY)
+    }
+
+    /** (새 알림, 지난 알림) — 기록 창을 마지막으로 연 시각([lastViewedMillis]) 뒤에 온 것이 «새 알림»이다. */
+    fun splitByRead(
+        entries: List<AlertHistoryEntry>,
+        lastViewedMillis: Long
+    ): Pair<List<AlertHistoryEntry>, List<AlertHistoryEntry>> =
+        entries.partition { it.notifiedAtMillis > lastViewedMillis }
+
     fun buildNotices(entries: List<AlertEntry>): List<AlertNotice> {
         if (entries.isEmpty()) return emptyList()
         val byCorp = entries.groupBy { it.item.corpCode }

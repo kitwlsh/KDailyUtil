@@ -81,13 +81,11 @@ class DisclosureAlertStore(context: Context) {
         }
     }
 
-    /** 새 기록을 **앞에** 붙이고, 30일 지난 것과 200건 넘는 것은 버린다. */
+    /** 새 기록을 **앞에** 붙이고, 90일 지난 것과 500건 넘는 것은 버린다([DisclosureAlertPolicy.trimHistory]). */
     fun addHistory(entries: List<AlertEntry>, nowMillis: Long) {
-        val cut = nowMillis - DisclosureAlertPolicy.KEEP_DAYS * 24 * 60 * 60 * 1000
-        val all = entries.map { AlertHistoryEntry(it.item, it.category, nowMillis) } +
-            history().filter { it.notifiedAtMillis >= cut }
+        val all = entries.map { AlertHistoryEntry(it.item, it.category, nowMillis) } + history()
         val arr = JSONArray()
-        all.distinctBy { it.item.rceptNo }.take(MAX_HISTORY).forEach { h ->
+        DisclosureAlertPolicy.trimHistory(all, nowMillis).forEach { h ->
             arr.put(
                 JSONObject()
                     .put("r", h.item.rceptNo).put("c", h.item.corpCode).put("n", h.item.corpName)
@@ -104,7 +102,7 @@ class DisclosureAlertStore(context: Context) {
         runCatching { JSONObject(prefs.getString(K_EXPLAIN, "{}")!!).optString(rceptNo) }
             .getOrNull()?.takeIf { it.isNotBlank() }
 
-    /** 기록에 남아 있는 공시의 해설만 들고 간다(기록이 30일·200건으로 잘리면 해설도 같이 빠진다). */
+    /** 기록에 남아 있는 공시의 해설만 들고 간다(기록이 90일·500건으로 잘리면 해설도 같이 빠진다). */
     fun saveExplanation(rceptNo: String, text: String) {
         val o = runCatching { JSONObject(prefs.getString(K_EXPLAIN, "{}")!!) }.getOrNull() ?: JSONObject()
         o.put(rceptNo, text)
@@ -112,6 +110,16 @@ class DisclosureAlertStore(context: Context) {
         o.keys().asSequence().toList().filter { it !in keep }.forEach { o.remove(it) }
         prefs.edit().putString(K_EXPLAIN, o.toString()).apply()
     }
+
+    // ── 읽음 — 기록 창을 마지막으로 연 시각. 그 뒤에 온 알림이 «새 알림»이고 🔔에 점이 찍힌다 ─────
+
+    fun lastViewedMillis(): Long = prefs.getLong(K_LAST_VIEWED, 0L)
+
+    fun markAllRead(nowMillis: Long) {
+        prefs.edit().putLong(K_LAST_VIEWED, nowMillis).apply()
+    }
+
+    fun unreadCount(): Int = DisclosureAlertPolicy.splitByRead(history(), lastViewedMillis()).first.size
 
     // ── 마지막 확인 ───────────────────────────────────────────────
 
@@ -145,6 +153,6 @@ class DisclosureAlertStore(context: Context) {
         const val K_LAST_RESULT = "last_result"
         const val K_QUOTA_DAY = "quota_paused_day"
         const val K_EXPLAIN = "explanations"
-        const val MAX_HISTORY = 200
+        const val K_LAST_VIEWED = "last_viewed"
     }
 }

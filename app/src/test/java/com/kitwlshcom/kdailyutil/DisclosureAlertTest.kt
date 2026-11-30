@@ -1,6 +1,7 @@
 package com.kitwlshcom.kdailyutil
 
 import com.kitwlshcom.kdailyutil.data.disclosure.AlertEntry
+import com.kitwlshcom.kdailyutil.data.disclosure.AlertHistoryEntry
 import com.kitwlshcom.kdailyutil.data.disclosure.DisclosureAlertPolicy
 import com.kitwlshcom.kdailyutil.data.disclosure.DisclosureCategory
 import com.kitwlshcom.kdailyutil.data.disclosure.DisclosureCategory.Companion.classify
@@ -264,5 +265,48 @@ class DisclosureAlertTest {
             banned.forEach { w -> assertFalse("«$w»: ${n.title} / ${n.text}", (n.title + n.text).contains(w)) }
         }
         DisclosureCategory.entries.forEach { c -> banned.forEach { w -> assertFalse(c.label.contains(w)) } }
+    }
+    // ── 🔔 알림 기록 — 90일 보관 · 지우기 없음 · 새/지난 나눔(11-30) ─────────────
+
+    private val day = 24L * 60 * 60 * 1000
+    private fun hist(no: String, atMillis: Long) =
+        AlertHistoryEntry(item(no, "주식소각결정"), DisclosureCategory.RETURN, atMillis)
+
+    @Test
+    fun `기록은 90일까지 남고 그보다 오래된 것만 빠진다`() {
+        val now = 1_800_000_000_000L
+        val kept = DisclosureAlertPolicy.trimHistory(
+            listOf(hist("a", now), hist("b", now - 89 * day), hist("c", now - 91 * day)), now
+        )
+        assertEquals(listOf("a", "b"), kept.map { it.item.rceptNo })
+    }
+
+    @Test
+    fun `기록은 같은 공시를 한 줄만 두고 상한을 넘으면 오래된 것부터 버린다`() {
+        val now = 1_800_000_000_000L
+        val many = (0 until DisclosureAlertPolicy.MAX_HISTORY + 5).map { hist("n$it", now - it * 1000L) }
+        val kept = DisclosureAlertPolicy.trimHistory(listOf(hist("n0", now)) + many, now)
+        assertEquals(DisclosureAlertPolicy.MAX_HISTORY, kept.size)
+        assertEquals(1, kept.count { it.item.rceptNo == "n0" })
+        assertEquals("n0", kept.first().item.rceptNo)
+    }
+
+    /** 🔴 기록과 «이미 본 공시»는 따로 잘린다 — 기록을 늘려도 조회 창보다 짧은 seen 때문에 다시 오는 일이 없어야 한다. */
+    @Test
+    fun `보관 기간이 조회 창보다 길다`() {
+        assertTrue(DisclosureAlertPolicy.KEEP_DAYS > DisclosureAlertPolicy.LOOKBACK_DAYS)
+        assertTrue(DisclosureAlertPolicy.HISTORY_KEEP_DAYS >= DisclosureAlertPolicy.KEEP_DAYS)
+    }
+
+    @Test
+    fun `기록 창을 연 뒤에 온 알림만 새 알림이다`() {
+        val viewed = 1_800_000_000_000L
+        val (fresh, past) = DisclosureAlertPolicy.splitByRead(
+            listOf(hist("new", viewed + 1), hist("same", viewed), hist("old", viewed - day)), viewed
+        )
+        assertEquals(listOf("new"), fresh.map { it.item.rceptNo })
+        assertEquals(listOf("same", "old"), past.map { it.item.rceptNo })
+        // 한 번도 안 열었으면(0) 전부 새 알림
+        assertEquals(3, DisclosureAlertPolicy.splitByRead(fresh + past, 0L).first.size)
     }
 }

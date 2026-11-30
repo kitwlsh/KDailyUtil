@@ -7,9 +7,11 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -167,13 +169,53 @@ fun DisclosureAlertSettingsSection() {
 }
 
 /**
- * 증시 탭 › «🔔 공시 알림 기록» — 최근 30일 받은 알림. 알림을 놓쳐도 여기서 본다(§6).
+ * 증시 탭 상단 🔔 — 안 읽은 알림이 있으면 점을 찍는다. 워커가 돌 때마다, 그리고 기록 창을 닫을 때([refreshKey]) 다시 센다.
+ */
+@Composable
+fun DisclosureAlertBellIcon(refreshKey: Any?) {
+    val context = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        androidx.work.WorkManager.getInstance(context)
+            .getWorkInfosByTagFlow(DisclosureAlertWorker::class.java.name)
+            .collect { tick++ }
+    }
+    val unread = remember(tick, refreshKey) { DisclosureAlertStore(context).unreadCount() }
+    Box {
+        Icon(
+            androidx.compose.material.icons.Icons.Default.Notifications,
+            contentDescription = if (unread > 0) "공시 알림 기록 · 새 알림 ${unread}건" else "공시 알림 기록",
+            tint = Gold24K
+        )
+        if (unread > 0) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .size(8.dp)
+                    .background(Color(0xFFFF5252), androidx.compose.foundation.shape.CircleShape)
+            )
+        }
+    }
+}
+
+/**
+ * 증시 탭 › «🔔 공시 알림 기록» — 최근 90일 받은 알림. 알림을 놓쳐도 여기서 본다(§6).
  * 알림을 탭하면 이 창이 열린다.
+ *
+ * 🔴 **지우기는 일부러 없다**(사용자 결정 11-30) — 지운 알림은 다시 받아 오지 않아 다시 볼 길이 사라진다.
+ * 대신 창을 연 순간 전부 읽음이 되고, 그 전에 안 읽었던 것만 «🆕 새 알림»으로 위에 따로 보인다.
  */
 @Composable
 fun DisclosureAlertHistoryDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val entries = remember { DisclosureAlertStore(context).history() }
+    val store = remember { DisclosureAlertStore(context) }
+    val entries = remember { store.history() }
+    // 창을 열기 «전»의 읽음 시각으로 나눈다 — 열자마자 읽음 처리해도 이번에 보는 동안은 새 알림이 «새»로 남는다
+    val (fresh, past) = remember { DisclosureAlertPolicy.splitByRead(entries, store.lastViewedMillis()) }
+    LaunchedEffect(Unit) {
+        store.markAllRead(System.currentTimeMillis())
+        DisclosureAlertWorker.clearNotifications(context)
+    }
     val enabled by remember { SettingsRepository(context) }.disclosureAlertEnabledFlow.collectAsState(initial = true)
 
     AlertDialog(
@@ -189,11 +231,25 @@ fun DisclosureAlertHistoryDialog(onDismiss: () -> Unit) {
                         style = MaterialTheme.typography.bodyMedium
                     )
                 } else {
-                    LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
-                        items(entries, key = { it.item.rceptNo }) { e -> HistoryRow(e) }
+                    // weight(fill=false) — 가로 화면처럼 창이 낮아도 아래 안내 두 줄이 밀려 잘리지 않게 목록이 남는 높이만 쓴다
+                    LazyColumn(modifier = Modifier.weight(1f, fill = false).heightIn(max = 420.dp)) {
+                        if (fresh.isNotEmpty()) {
+                            item(key = "h_new") { SectionHeader("🆕 새 알림 ${fresh.size}건") }
+                            items(fresh, key = { it.item.rceptNo }) { e -> HistoryRow(e, isNew = true) }
+                        }
+                        if (past.isNotEmpty()) {
+                            item(key = "h_past") { SectionHeader("지난 알림 ${past.size}건") }
+                            items(past, key = { it.item.rceptNo }) { e -> HistoryRow(e, isNew = false) }
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                Text(
+                    "최근 ${DisclosureAlertPolicy.HISTORY_KEEP_DAYS}일 알림을 보관해요. 그보다 오래된 공시도 DART에서 회사 이름으로 언제든 찾을 수 있어요.",
+                    fontSize = 11.sp,
+                    color = Color.White.copy(alpha = 0.5f)
+                )
+                Spacer(Modifier.height(4.dp))
                 Text(DISCLOSURE_DISCLAIMER, fontSize = 11.sp, color = Color.White.copy(alpha = 0.5f))
             }
         }
@@ -201,7 +257,18 @@ fun DisclosureAlertHistoryDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun HistoryRow(e: AlertHistoryEntry) {
+private fun SectionHeader(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        color = Color.White.copy(alpha = 0.7f),
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+    )
+}
+
+@Composable
+private fun HistoryRow(e: AlertHistoryEntry, isNew: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { DisclosureAlertStore(context) }
@@ -214,11 +281,17 @@ private fun HistoryRow(e: AlertHistoryEntry) {
 
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Text(
-            "${e.category.badge} ${e.category.label} · ${e.item.corpName} · ${at.format(TIME_FMT)}",
+            (if (isNew) "🆕 " else "") + "${e.category.badge} ${e.category.label} · ${e.item.corpName} · ${at.format(TIME_FMT)}",
             style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (isNew) FontWeight.Bold else FontWeight.Normal,
             color = Gold24K
         )
-        Text(DisclosureCategory.displayTitle(e.item.reportNm), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            DisclosureCategory.displayTitle(e.item.reportNm),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (isNew) FontWeight.Bold else FontWeight.Normal,
+            color = if (isNew) Color.White else Color.White.copy(alpha = 0.75f)
+        )
 
         explanation?.let { text ->
             Text(
