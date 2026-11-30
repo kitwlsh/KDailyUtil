@@ -62,6 +62,13 @@ fun DisclosureAlertSettingsSection() {
     var refreshTick by remember { mutableIntStateOf(0) }
     val lastCheck = remember(refreshTick, enabled) { store.lastCheck() }
     val lastResult = remember(refreshTick, enabled) { store.lastResult() }
+    // 🔴 켜기·[지금 확인]은 작업을 «맡기기만» 하고 바로 돌아온다 — 그 순간 다시 읽으면 아직 옛 값이다
+    //    (11-30 실기기: 확인은 끝났는데 «마지막 확인: 아직 없음»이 남아 있었다). 워커 상태가 바뀔 때마다 다시 읽는다.
+    LaunchedEffect(Unit) {
+        androidx.work.WorkManager.getInstance(context)
+            .getWorkInfosByTagFlow(DisclosureAlertWorker::class.java.name)
+            .collect { refreshTick++ }
+    }
     var notifAllowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
