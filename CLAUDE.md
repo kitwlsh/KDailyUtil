@@ -17,7 +17,7 @@
 
 🔴 **신규 세션은 [doc/NEXT_SESSION.md](doc/NEXT_SESSION.md)의 머리말부터 읽는다.** 아래는 요약이다.
 
-### ▶️ 바로 할 일 = 🟢 **1.7.5(vc13) 빌드·업로드** — 11-30 실기기 확인 **전부 통과**(링크 5개 · 공시 알림 · 정시 자동 실행 · 중복 없음)
+### ▶️ 바로 할 일 = 📦 **1.7.5(vc13) 업로드** — 11-30 빌드 완료 `app/release/kdailyutil-v1.7.5.aab`(11,591,927 bytes · 서명·권한 17개 동일·키 길이 확인). 🔴 **업로드 전에는 앱 코드를 건드리지 말 것** · 출시 노트 = [app/release/RELEASE_NOTES.md](app/release/RELEASE_NOTES.md) §v1.7.5
 
 🆕 **11-11**: 결정 ②~⑤ «추천대로» → 🔔 **공시 알림 P1 + 🤖 3줄 해설 P2 코드 완료** · AI **UnknownException 폴백** ·
 퀴즈 로봇 **push 재시도**(`korean_quiz_data` `317b2c5`). 🆕 **11-30**: 📺 **블로그·유튜브 링크**(`642d13f`). 테스트 **228건 통과**. 확인 절차 = [doc/NEXT_SESSION.md](doc/NEXT_SESSION.md) 맨 위.

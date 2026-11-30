@@ -33,8 +33,8 @@ android {
         // 상세·전환 배경 = doc/DEVELOPER_GUIDE.md '버전 스킴'
         // ⚠️ 1.7.4도 기능 추가판이라 스킴대로면 1.8.0인데 **사용자가 «1.7.x로 간다»고 결정했다**(2026-10-28).
         //    🔴 **네 판 연속 예외다**(1.7.1 · 1.7.2 · 1.7.3도 같은 이유였다). 스킴이 바뀐 것은 아니다.
-        versionCode = 12
-        versionName = "1.7.4"
+        versionCode = 13
+        versionName = "1.7.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
