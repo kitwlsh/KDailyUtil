@@ -277,4 +277,75 @@ object FamilyRepository {
         Log.w(TAG, "허용되지 않은 iconUrl 무시: $u")
         return null
     }
+
+    // ===================== 📺 블로그·유튜브 링크 (doc/K_SERIES_LINKS.md · 5벌 표준) =====================
+
+    /**
+     * 앱 정보 「📺 도움말 · 소식」 버튼에 쓸 링크. 없는 칸은 null → 그 버튼만 숨는다.
+     * 🔴 https + 네이버 블로그·유튜브 호스트만 연다([LINK_HOSTS]). 그 밖은 버린다.
+     */
+    data class KSeriesLinks(
+        val blog: String? = null,
+        val youtube: String? = null,
+        val feedback: String? = null,
+        val guideUrl: String? = null,
+        val videoUrl: String? = null,
+    ) {
+        val isEmpty: Boolean get() = listOf(blog, youtube, feedback, guideUrl, videoUrl).all { it == null }
+    }
+
+    private val LINK_HOSTS = setOf(
+        "blog.naver.com", "m.blog.naver.com",
+        "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be",
+    )
+
+    /** 호스트는 **정확히 일치**로 본다 — `contains`면 `blog.naver.com.evil.com`이 통과한다(표준 §3-1). */
+    internal fun sanitizeLink(raw: String?): String? {
+        val url = raw?.trim().orEmpty()
+        if (!url.startsWith("https://")) return null
+        val host = url.removePrefix("https://").substringBefore('/').substringBefore('?').lowercase()
+        return if (host in LINK_HOSTS) url else null
+    }
+
+    /**
+     * 링크를 읽는다 — 자매앱 목록과 **같은 캐시 파일**(추가 네트워크 없음 · 캐시는 [loadSisterApps]가 채운다).
+     * 🔑 **칸마다** 캐시 → 번들 순: 원격에 아직 링크가 없거나 옛 캐시여도 번들 사본의 링크가 보인다.
+     *
+     * @param selfId «이 앱» 항목 id — 호출부가 `.debug`를 떼서 넘긴다(디버그 빌드에서도 영상·글이 보이게).
+     */
+    suspend fun loadLinks(context: Context, selfId: String): KSeriesLinks = withContext(Dispatchers.IO) {
+        val cached = parseLinks(readOrNull(File(context.filesDir, CACHE_FILE)), selfId)
+        val bundled = parseLinks(readBundled(context), selfId)
+        KSeriesLinks(
+            blog = cached.blog ?: bundled.blog,
+            youtube = cached.youtube ?: bundled.youtube,
+            feedback = cached.feedback ?: bundled.feedback,
+            guideUrl = cached.guideUrl ?: bundled.guideUrl,
+            videoUrl = cached.videoUrl ?: bundled.videoUrl,
+        )
+    }
+
+    internal fun parseLinks(text: String?, selfId: String): KSeriesLinks {
+        if (text.isNullOrBlank()) return KSeriesLinks()
+        return try {
+            val root = JSONObject(text)
+            val common = root.optJSONObject("links")
+            val apps = root.optJSONArray("apps")
+            var me: JSONObject? = null
+            if (apps != null) for (i in 0 until apps.length()) {
+                val o = apps.optJSONObject(i) ?: continue
+                if (o.optString("id") == selfId) { me = o; break }
+            }
+            KSeriesLinks(
+                blog = sanitizeLink(common?.optString("blog")),
+                youtube = sanitizeLink(common?.optString("youtube")),
+                feedback = sanitizeLink(common?.optString("feedback")),
+                guideUrl = sanitizeLink(me?.optString("guideUrl")),
+                videoUrl = sanitizeLink(me?.optString("videoUrl")),
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "links 파싱 실패: ${e.message}")
+            KSeriesLinks()
+        }
+    }
 }

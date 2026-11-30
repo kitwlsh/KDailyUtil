@@ -771,6 +771,9 @@ fun MorningBriefingSettingsScreen(
                 }
             }
 
+            // 📺 도움말 · 소식 — 앱 소개 바로 아래 · 브랜드·법적 고지보다 위(doc/K_SERIES_LINKS.md §4)
+            HelpLinksSection()
+
             OutlinedCard(
                 onClick = { showIconGalleryDialog = true },
                 modifier = Modifier.fillMaxWidth(),
@@ -1563,3 +1566,50 @@ private fun openAppOrStore(
         }
     }
 }
+
+/**
+ * 📺 도움말 · 소식 — 블로그·유튜브 링크(2026-11-30 · K-시리즈 5벌 표준 [doc/K_SERIES_LINKS.md], 정본 구현 K달인).
+ *
+ * 🔑 링크 «내용»은 `family.json`(k-series-config)에 있어 **영상·글이 바뀌어도 재배포가 필요 없다.**
+ * 없는 칸은 그 버튼만 숨기고, 다섯 칸이 다 없으면 구획 자체를 그리지 않는다.
+ */
+@Composable
+private fun HelpLinksSection() {
+    val context = LocalContext.current
+    var links by remember { mutableStateOf(FamilyRepository.KSeriesLinks()) }
+    LaunchedEffect(Unit) { links = FamilyRepository.loadLinks(context, SELF_PACKAGE_ID) }
+    if (links.isEmpty) return
+
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Text("📺 도움말 · 소식", style = MaterialTheme.typography.titleMedium, color = com.kitwlshcom.kdailyutil.ui.theme.Gold24K)
+        Text(
+            "사용법은 영상과 블로그 글로 볼 수 있어요. 궁금한 점·후기는 블로그 글에 댓글로 남겨 주세요.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.6f)
+        )
+        links.videoUrl?.let { HelpLinkButton("▶ KDailyUtil 시작하기 영상 (YouTube)", it) }
+        links.guideUrl?.let { HelpLinkButton("📝 KDailyUtil 사용법 글 (블로그)", it) }
+        links.feedback?.let { HelpLinkButton("💬 후기 · 질문 남기기", it) }
+        links.youtube?.let { HelpLinkButton("📺 Kseries 유튜브 채널", it) }
+        links.blog?.let { HelpLinkButton("🏠 K's works 블로그", it) }
+    }
+}
+
+@Composable
+private fun HelpLinkButton(label: String, url: String) {
+    val context = LocalContext.current
+    TextButton(onClick = { openExternalUrl(context, url) }, contentPadding = PaddingValues(0.dp)) {
+        Text(label, color = com.kitwlshcom.kdailyutil.ui.theme.Gold24K)
+    }
+}
+
+/** 🔑 YouTube 앱이 있으면 그쪽이, 없으면 브라우저가 연다. 열 앱이 없으면 조용히 넘어간다(권한·SDK 추가 없음). */
+private fun openExternalUrl(context: android.content.Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+    }
+}
+
+/** family.json에서 «이 앱» 항목을 찾을 id. 🔑 디버그는 `.debug`가 붙으므로 뗀다(디버그에서도 영상·글이 보이게). */
+private val SELF_PACKAGE_ID = com.kitwlshcom.kdailyutil.BuildConfig.APPLICATION_ID.removeSuffix(".debug")

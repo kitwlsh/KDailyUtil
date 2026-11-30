@@ -136,6 +136,7 @@ dependencies {
 
 
     testImplementation(libs.junit)
+    testImplementation(libs.json)   // android.jar의 org.json 스텁 대체(테스트 전용, 앱에 포함 안 됨)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

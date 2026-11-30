@@ -21,6 +21,9 @@ appUpdate = "2.1.0"
 # 🔴 직접 쓰지 않는다 — app-update가 끌고 오는 fragment 1.1.0이 lintVitalRelease
 #    (InvalidFragmentVersionForActivityResult)에 걸려 릴리스 빌드가 막혀서 끌어올린다(2026-11-02 · K장부와 같은 처방).
 fragment = "1.8.5"
+# 🔴 테스트 전용 — android.jar의 org.json은 스텁이라 JVM 단위 테스트에서 파싱이 안 된다(값이 전부 null).
+#    FamilyRepository 링크 파싱 테스트용(2026-11-30 · K달인과 같은 처방). 앱에는 들어가지 않는다.
+json = "20240303"
 
 
 [libraries]
@@ -51,6 +54,7 @@ androidx-documentfile = { group = "androidx.documentfile", name = "documentfile"
 
 play-app-update-ktx = { group = "com.google.android.play", name = "app-update-ktx", version.ref = "appUpdate" }
 androidx-fragment = { group = "androidx.fragment", name = "fragment", version.ref = "fragment" }
+json = { group = "org.json", name = "json", version.ref = "json" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
