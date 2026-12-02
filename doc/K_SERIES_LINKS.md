@@ -50,7 +50,7 @@
 | KLotto645 | https://blog.naver.com/kitwlsh/224484580402 | https://youtu.be/wqrNLLKG-jg |
 | K장부 | https://blog.naver.com/kitwlsh/224493549439 | https://youtu.be/q2auEgTfb1s |
 | K달인 | https://blog.naver.com/kitwlsh/224494380234 | https://youtu.be/fTcCYMvIZL8 |
-| K줄달음 | (아직 없음 — 글·영상이 나오면 JSON에 추가) | (아직 없음) |
+| K줄달음 | https://blog.naver.com/kitwlsh/224500951093 (2026-12-02 · v1.1.0) | https://www.youtube.com/watch?v=BjXhm29tHVY (2026-12-02) |
 
 🔑 글·영상 주소의 정본은 블로그 운영 노트 `D:/10.Develop/77.MyDoc/Book/블로그/README_블로그운영.md` §4 발행 현황이다.
 새 글·영상이 나오면 **그 표 → `family.json`** 순으로 옮긴다.
@@ -142,7 +142,7 @@ https·허용 호스트만(`http://`·`evil.com/blog.naver.com`·`blog.naver.com
 | KLotto645 | ✅ 2026-11-30 | View 기반(`AboutActivity.renderHelpLinks()` + `MaterialButton`) · 다음 출시(vc16)에 실린다 · 에뮬레이터에서 영상 → YouTube 앱, 글 → Chrome 확인 · 단위 +5(번들 링크 다섯 칸 검사 포함) |
 | K장부 | ✅ 2026-11-30 | 1.0.6(vc7)에 실림(미출시) · 테스트 4건 · 릴리스 빌드 통과. 🔑 덤으로 `<queries>`에 K줄달음이 빠져 있던 것을 넣었다(없으면 깔려 있어도 «설치» 배지) — **다른 앱도 확인할 것** |
 | K달인 | ✅ 2026-11-30 | 1.2에 실림(미출시) · 실기기에서 영상 → YouTube 앱, 글 → 브라우저 확인 |
-| K줄달음 | ✅ 2026-11-30 | 1.1에 실린다(미출시) · 테스트 5건(+번들 사본 검사) · `<queries>` 자매앱 4개 이미 있음. 글·영상이 아직 없다 → 공통 3개만 보인다. 나오면 JSON에 `guideUrl`·`videoUrl`만 추가(앱 재배포 없음) · 🔑 링크는 자매앱 로드(원격→캐시)가 끝난 뒤 다시 읽는다 — K줄달음은 시작 때 원격을 받지 않는다 |
+| K줄달음 | ✅ 2026-11-30 | 1.1.0에 실림(2026-12-02 출시) · 테스트 5건(+번들 사본 검사) · `<queries>` 자매앱 4개 이미 있음. 12-02 시작하기 글 → `guideUrl` 넣음, 같은 날 기본 영상 → `videoUrl` 넣음(앱 재배포 없음 · `www.youtube.com`도 허용 목록에 있음) · 🔑 링크는 자매앱 로드(원격→캐시)가 끝난 뒤 다시 읽는다 — 1.1부터 시작 때도 `family.json`을 받는다 |
 
 ## 8. 앱 밖에서 함께 할 것 (선택)
 
