@@ -756,6 +756,10 @@ fun QuizPlayScreen(viewModel: QuizViewModel)
             onSave = { updated ->
                 viewModel.updateCustomQuestion(updated)
                 editingQuestion = null
+            },
+            onDelete = {
+                viewModel.deleteCustomQuestion(q)
+                editingQuestion = null
             }
         )
     }
@@ -1354,9 +1358,27 @@ fun AiQuizGuideDialog(
 fun EditQuizDialog(
     question: com.kitwlshcom.kdailyutil.data.model.QuizQuestion,
     onDismiss: () -> Unit,
-    onSave: (com.kitwlshcom.kdailyutil.data.model.QuizQuestion) -> Unit
+    onSave: (com.kitwlshcom.kdailyutil.data.model.QuizQuestion) -> Unit,
+    /** null이면 «지우기» 버튼을 안 보인다. 2026-12-03 — 그전에는 분야 통째 삭제뿐이었다 */
+    onDelete: (() -> Unit)? = null
 ) {
     val gold = com.kitwlshcom.kdailyutil.ui.theme.Gold24K
+    // 🔴 지우기는 되돌릴 수 없다 → 한 번 더 묻는다
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("이 문제를 지울까요?", fontWeight = FontWeight.Bold) },
+            text = { Text("이 문제 하나만 지워지고, 같은 분야의 다른 문제는 그대로 남아요.\n지운 문제는 되돌릴 수 없어요.") },
+            confirmButton = {
+                Button(
+                    onClick = { confirmDelete = false; onDelete() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F), contentColor = Color.White)
+                ) { Text("지우기", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("취소") } }
+        )
+    }
     var type by remember { mutableStateOf(question.type) }
     var questionText by remember { mutableStateOf(question.question) }
     var explanationText by remember { mutableStateOf(question.explanation) }
@@ -1428,6 +1450,16 @@ fun EditQuizDialog(
                     value = hintText, onValueChange = { hintText = it },
                     label = { Text("힌트 (선택)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
+                if (onDelete != null) {
+                    TextButton(
+                        onClick = { confirmDelete = true },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFEF5350), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("이 문제 지우기", color = Color(0xFFEF5350), fontSize = 13.sp)
+                    }
+                }
             }
         },
         confirmButton = {

@@ -552,16 +552,24 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
 
     fun nextQuestion() {
         if (_currentIndex.value < _questions.value.size - 1) {
-            _currentIndex.value += 1
-            _quizState.value = QuizState.PLAYING
-            _currentInput.value = ""
-            _isCorrect.value = false
-            resetHintState()
+            showQuestionAt(_currentIndex.value + 1)
         } else {
-            _quizState.value = QuizState.FINISHED
-            if (finishSoundId != 0) soundPool.play(finishSoundId, 1f, 1f, 0, 0, 1f)
-            if (_mode.value == Mode.DAILY) recordDailyCompletion()
+            finishQuiz()
         }
+    }
+
+    private fun showQuestionAt(index: Int) {
+        _currentIndex.value = index
+        _quizState.value = QuizState.PLAYING
+        _currentInput.value = ""
+        _isCorrect.value = false
+        resetHintState()
+    }
+
+    private fun finishQuiz() {
+        _quizState.value = QuizState.FINISHED
+        if (finishSoundId != 0) soundPool.play(finishSoundId, 1f, 1f, 0, 0, 1f)
+        if (_mode.value == Mode.DAILY) recordDailyCompletion()
     }
 
     /**
@@ -788,6 +796,42 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
             _questions.value = _questions.value.map { if (it.id == updated.id) updated else it }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 android.widget.Toast.makeText(context, "문제를 수정했어요.", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /**
+     * 커스텀(개인) 문제 **하나만** 지운다(2026-12-03) — 그전에는 분야 통째 삭제뿐이었다.
+     * 풀이 중이면 그 자리에 다음 문제를 띄우고, 마지막 문제였다면 끝낸다.
+     * 분야의 마지막 한 문제였다면 분야 목록에서도 사라진다([loadCategories]).
+     */
+    fun deleteCustomQuestion(target: QuizQuestion)
+    {
+        viewModelScope.launch {
+            val context = getApplication<Application>().applicationContext
+            val deleted = repository.deleteCustomQuestion(context, target)
+            if (!deleted) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    android.widget.Toast.makeText(context, "문제를 지우지 못했어요.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            val r = com.kitwlshcom.kdailyutil.data.CustomQuizDeletion
+                .afterRemove(_questions.value, _currentIndex.value, target)
+            _questions.value = r.questions
+            when {
+                // 풀 문제가 하나도 안 남았다 → 결과 화면 대신 분야 고르기로(지운 것을 «다 풀었다»로 치지 않는다)
+                r.questions.isEmpty() -> _quizState.value = QuizState.CATEGORY_SELECTION
+                // 보던 문제가 마지막이었다 → 끝
+                r.nextIndex == null -> finishQuiz()
+                // 보던 문제를 지웠다 → 그 자리에 들어온 다음 문제를 새로 시작
+                r.currentRemoved -> showQuestionAt(r.nextIndex)
+                // 다른 문제를 지웠다 → 보던 문제 그대로(번호만 맞춘다)
+                else -> _currentIndex.value = r.nextIndex
+            }
+            loadCategories()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                android.widget.Toast.makeText(context, "🗑 문제를 지웠어요.", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }

@@ -443,6 +443,53 @@ class QuizRepository {
     }
 
     /**
+     * 커스텀 문제 **하나만** 지운다(2026-12-03). 같은 문제인지는 id와 분야 둘 다로 본다.
+     * 사진 문제였다면 잘라 둔 그림 파일도 같이 지운다([deleteCustomCategory]와 같은 규칙).
+     *
+     * @return 실제로 지웠으면 true
+     */
+    suspend fun deleteCustomQuestion(context: Context, target: QuizQuestion): Boolean = withContext(Dispatchers.IO)
+    {
+        val file = File(context.filesDir, CUSTOM_QUIZ_FILE)
+        if (!file.exists()) return@withContext false
+        try
+        {
+            val existing = parseQuizzes(file.readText())
+            val left = com.kitwlshcom.kdailyutil.data.CustomQuizDeletion.without(existing, target)
+            if (left.size == existing.size) return@withContext false
+
+            val img = target.imageUrl
+            if (!img.isNullOrBlank() && img.contains("cropped_quizzes")) {
+                runCatching { File(img).delete() }
+            }
+
+            val jsonArray = JSONArray()
+            left.forEach { q ->
+                jsonArray.put(JSONObject().apply {
+                    put("id", q.id)
+                    put("type", q.type.name)
+                    put("category", q.category)
+                    put("subCategory", q.subCategory)
+                    put("question", q.question)
+                    put("answer", q.answer)
+                    put("explanation", q.explanation)
+                    put("semanticHint", q.semanticHint ?: "")
+                    put("imageUrl", q.imageUrl ?: "")
+                    q.options?.let { opt -> put("options", JSONArray(opt)) }
+                })
+            }
+            file.writeText(jsonArray.toString())
+            Log.d(TAG, "🗑 Deleted one custom question (${target.category}). Remaining: ${left.size}")
+            true
+        }
+        catch (e: Exception)
+        {
+            Log.e(TAG, "❌ Failed to delete custom question: ${e.message}")
+            false
+        }
+    }
+
+    /**
      * 로컬에 등록된 커스텀 퀴즈들의 유니크한 카테고리 목록을 반환합니다.
      */
     suspend fun getCustomCategories(context: Context): List<String> = withContext(Dispatchers.IO)

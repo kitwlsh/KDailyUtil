@@ -79,7 +79,8 @@ class MainActivity : ComponentActivity() {
         }
         // 🔴 **setContent보다 먼저** 등록해야 한다 — ActivityResult 등록은 STARTED 전에만 된다.
         inAppUpdate.register()
-        inAppUpdate.checkForUpdate()
+        // 확인(checkForUpdate)은 여기서 부르지 않는다 — 앱을 켜면 곧바로 ON_RESUME이 오고 거기서 부른다.
+        // 두 곳에서 다 부르면 한 번 실행에 확인이 두 번 돈다(2026-11-30 실기기 로그 «두 줄»의 원인 · 12-03 정리).
         startAutoBriefing = intent.getBooleanExtra("START_AUTO_BRIEFING", false)
         navigateToStockSubTab = if (intent.getStringExtra("NAVIGATE_TO") == "stock")
             intent.getIntExtra("STOCK_SUBTAB", 1) else null
@@ -128,7 +129,8 @@ class MainActivity : ComponentActivity() {
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     if (::audioViewModel.isInitialized) audioViewModel.loadRecordings()
-                    // 앱이 꺼져 있는 동안 내려받기가 끝났을 수 있다 — 돌아올 때 한 번 더 본다.
+                    // 새 버전 확인은 **여기 한 곳**에서 한다 — 앱을 처음 켤 때도 ON_RESUME이 오고,
+                    // 앱이 꺼져 있는 동안 내려받기가 끝났을 수 있으니 돌아올 때마다 다시 본다.
                     inAppUpdate.checkForUpdate()
                     startService(Intent(this, AudioCaptureService::class.java).apply {
                         action = AudioCaptureService.ACTION_HIDE_FLOATING
